@@ -77,14 +77,12 @@ RUN if [ -f /etc/alpine-release ]; then \
         # Alpine运行时依赖
         apk add --no-cache \
         ffmpeg \
-        nodejs \
-        npm; \
+        nodejs; \
     else \
         # Debian运行时依赖
         apt-get update && apt-get install -y --no-install-recommends \
         ffmpeg \
         nodejs \
-        npm \
         && rm -rf /var/lib/apt/lists/*; \
     fi
 
@@ -100,6 +98,28 @@ COPY --from=builder /app/holiday/ ./holiday/
 COPY --from=builder /app/xiaomusic.py .
 COPY --from=builder /app/xiaomusic/__init__.py /base_version.py
 COPY --from=builder /app/package.json .
+
+# 清理运行期不需要的文件，减小镜像体积
+RUN rm -rf \
+        /app/.venv/lib/python*/site-packages/Cryptodome \
+        /app/.venv/lib/python*/site-packages/Cryptodome-*.dist-info \
+        /app/.venv/lib/python*/site-packages/setuptools \
+        /app/.venv/lib/python*/site-packages/setuptools-*.dist-info \
+        /app/.venv/lib/python*/site-packages/_distutils_hack \
+        /app/.venv/lib/python*/site-packages/distutils-precedence.pth \
+        /app/xiaomusic/static/icons/windows11 \
+        /usr/local/lib/python*/site-packages/pip* \
+        /usr/local/lib/python*/ensurepip \
+        /usr/local/lib/python*/idlelib \
+        /usr/local/lib/python*/tkinter \
+        /usr/local/lib/python*/pydoc_data \
+        /usr/local/bin/pip* \
+        /usr/local/bin/idle* \
+        /usr/local/bin/pydoc* \
+    && find /app /usr/local/lib/python* -type d -name __pycache__ -prune -exec rm -rf {} + \
+    && find /app /usr/local/lib/python* -type f \( -name '*.pyc' -o -name '*.pyo' \) -delete \
+    && find /app/node_modules -type f \( -name '*.md' -o -name '*.map' -o -name '*.ts' \) -delete \
+    && find /app/.venv -type d \( -name tests -o -name test \) -prune -exec rm -rf {} +
 
 # 创建FFmpeg软链接目录（兼容不同系统的ffmpeg路径）
 RUN mkdir -p /app/ffmpeg/bin \
