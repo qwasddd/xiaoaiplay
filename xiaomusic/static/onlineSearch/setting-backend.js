@@ -100,8 +100,6 @@ function updateConfigAreas(apiType) {
     const pluginUploadBtn = document.getElementById('plugin-upload-btn');
     const pluginOnlineBtn = document.getElementById('plugin-online-btn');
     const pluginRefreshBtn = document.getElementById('plugin-refresh-btn');
-    const pluginChannelBtn = document.getElementById('plugin-channel-btn');
-    const lxserverProjectBtn = document.getElementById('lxserver-project-btn');
 
     if (apiType === 1) {
         // MusicFree 模式：显示插件相关按钮，隐藏 LX Server 按钮
@@ -111,8 +109,6 @@ function updateConfigAreas(apiType) {
         pluginUploadBtn.style.display = 'inline-flex';
         pluginOnlineBtn.style.display = 'inline-flex';
         pluginRefreshBtn.style.display = 'inline-flex';
-        pluginChannelBtn.style.display = 'inline-flex';
-        lxserverProjectBtn.style.display = 'none';
     } else {
         // LXServer 模式：显示 LX Server 按钮，隐藏插件相关按钮
         pluginArea.style.display = 'none';
@@ -121,8 +117,6 @@ function updateConfigAreas(apiType) {
         pluginUploadBtn.style.display = 'none';
         pluginOnlineBtn.style.display = 'none';
         pluginRefreshBtn.style.display = 'none';
-        pluginChannelBtn.style.display = 'none';
-        lxserverProjectBtn.style.display = 'inline-flex';
     }
 }
 

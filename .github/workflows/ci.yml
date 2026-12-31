@@ -75,10 +75,10 @@ jobs:
 
             ```bash
             docker run -d --name xiaomusic --restart always \
-              -p 58090:8090 \
+              -p 8090:8090 \
               -v /xiaomusic_music:/app/music \
               -v /xiaomusic_conf:/app/conf \
               ghcr.io/qwasddd/xiaoaiplay:${{ github.ref_name }}
             ```
 
-            启动后访问 `http://NAS_IP:58090` 配置小米账号与音乐目录。
+            启动后访问 `http://NAS_IP:8090` 配置小米账号与音乐目录。

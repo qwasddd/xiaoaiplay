@@ -107,7 +107,6 @@ RUN rm -rf \
         /app/.venv/lib/python*/site-packages/setuptools-*.dist-info \
         /app/.venv/lib/python*/site-packages/_distutils_hack \
         /app/.venv/lib/python*/site-packages/distutils-precedence.pth \
-        /app/xiaomusic/static/icons/windows11 \
         /usr/local/lib/python*/site-packages/pip* \
         /usr/local/lib/python*/ensurepip \
         /usr/local/lib/python*/idlelib \

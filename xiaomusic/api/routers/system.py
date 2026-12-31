@@ -17,13 +17,6 @@ from fastapi import (
     HTTPException,
     Request,
 )
-from fastapi.openapi.docs import (
-    get_redoc_html,
-    get_swagger_ui_html,
-)
-from fastapi.openapi.utils import (
-    get_openapi,
-)
 from fastapi.responses import (
     FileResponse,
     RedirectResponse,
@@ -271,23 +264,3 @@ async def simulate_token_expire():
         "mi_token_file_deleted": token_deleted,
         "hint": "现在去网页看设备列表，观察日志中的 [AUTH] 输出",
     }
-
-
-@router.get("/docs", include_in_schema=False)
-async def get_swagger_documentation():
-    """Swagger 文档"""
-    return get_swagger_ui_html(openapi_url="/openapi.json", title="docs")
-
-
-@router.get("/redoc", include_in_schema=False)
-async def get_redoc_documentation():
-    """ReDoc 文档"""
-    return get_redoc_html(openapi_url="/openapi.json", title="docs")
-
-
-@router.get("/openapi.json", include_in_schema=False)
-async def openapi():
-    """OpenAPI 规范"""
-    from xiaomusic.api.app import app
-
-    return get_openapi(title=app.title, version=app.version, routes=app.routes)

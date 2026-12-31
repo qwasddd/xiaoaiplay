@@ -11,7 +11,7 @@
   "cache_dir": "music/cache",
   "hostname": "http://192.168.2.5",
   "port": 8090,
-  "public_port": 58090,
+  "public_port": 8090,
   "proxy": null,
   "loudnorm": null,
   "search_prefix": "bilisearch:",

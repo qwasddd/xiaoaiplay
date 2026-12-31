@@ -100,7 +100,7 @@ class Config:
     cache_song_name: str = os.getenv("XIAOMUSIC_CACHE_SONG_NAME", "cache_songs")
     hostname: str = os.getenv("XIAOMUSIC_HOSTNAME", "http://192.168.2.5")
     port: int = int(os.getenv("XIAOMUSIC_PORT", "8090"))  # 监听端口
-    public_port: int = int(os.getenv("XIAOMUSIC_PUBLIC_PORT", 58090))  # 歌曲访问端口
+    public_port: int = int(os.getenv("XIAOMUSIC_PUBLIC_PORT", 8090))  # 歌曲访问端口
     proxy: str = os.getenv("XIAOMUSIC_PROXY", None)
     loudnorm: str = os.getenv("XIAOMUSIC_LOUDNORM", None)  # 均衡音量参数
     search_prefix: str = os.getenv(
