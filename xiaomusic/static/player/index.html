@@ -1,320 +1,206 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="light">
-
+<html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>小爱音箱播放器</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#05060b">
+    <title>小爱点歌台</title>
     <link rel="icon" href="./favicon.ico">
-
-    <!-- DaisyUI and Tailwind -->
-    <link href="./libs/daisyui@4.12.23.css" rel="stylesheet" type="text/css" />
-    <script src="./libs/tailwind.js"></script>
-    <!-- Material Icons -->
-    <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
-    <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Outlined" rel="stylesheet">
-    <!-- jQuery -->
     <script src="./jquery-3.7.1.min.js"></script>
-    <!-- Vue 3 Production -->
     <script src="./libs/vue@3.5.13.js"></script>
-    <!-- Axios for API calls -->
-    <script src="./libs/axios.min.js"></script>
-    <!-- Animate.css -->
-    <link href="./libs/animate.min.css" rel="stylesheet">
-    <!-- md.js -->
-    <script src="./md.js"></script>
     <script src="./api.js"></script>
-    <link rel="stylesheet" href="./main.css">
+    <link rel="stylesheet" href="./jukebox.css">
 </head>
 
-<body class="bg-base-200">
+<body>
     <div id="app" v-cloak>
-        <!-- 添加 toast 容器 -->
-        <div class="toast toast-top toast-center z-[9999]">
-            <div v-if="showToast" :class="['alert', toastType]">
-                <span>{{ toastMessage }}</span>
-            </div>
+        <div class="amb" aria-hidden="true"><i class="a"></i><i class="b"></i></div>
+
+        <div class="toast-wrap">
+            <div v-if="showToast" class="toast" :class="toastType">{{ toastMessage }}</div>
         </div>
 
-        <!-- 导航栏 -->
-        <div class="navbar bg-base-100 shadow-lg fixed top-0 left-0 right-0 w-full z-40 px-4">
-            <div class="flex-1">
-                <a class="btn btn-ghost text-xl px-2">
-                    <span class="material-icons icon-lg mr-2">music_note</span>
-                    小爱音箱播放器
+        <header class="topbar">
+            <div class="brand">
+                <div class="logo">♫</div>
+                <div>
+                    <h1>小爱点歌台</h1>
+                    <div class="brand-sub">
+                        <span class="dot"></span>
+                        <span>{{ curSelectPlaylist }} · {{ filteredSongs.length }} 首</span>
+                        <span v-if="version" class="ver-tag">v{{ version }}</span>
+                    </div>
+                </div>
+            </div>
+
+            <label class="searchbar">
+                <span class="ico">🔍</span>
+                <input type="text" v-model="searchQuery" @input="handleSearch"
+                    placeholder="搜索歌曲、歌手或专辑…" aria-label="搜索歌曲">
+                <button v-if="searchQuery" class="search-clear" type="button" @click="searchQuery = ''; handleSearch()"
+                    title="清空搜索">✕</button>
+            </label>
+
+            <div class="top-actions">
+                <a href="/static/onlineSearch/index.html" target="_blank" class="pill-btn" title="在线音乐搜索">
+                    <span>🌐</span><span class="lbl">在线搜索</span>
                 </a>
-                <div class="badge badge-primary ml-2" v-if="version">v{{ version }}</div>
+                <a href="./downloadtool.html" target="_blank" class="pill-btn" title="歌曲下载工具">
+                    <span>⬇</span><span class="lbl">下载</span>
+                </a>
+                <a href="./setting.html" target="_blank" class="pill-btn icon-only" title="设置">
+                    <span>⚙</span>
+                </a>
             </div>
-            <div class="flex-none gap-2">
-                <!-- 搜索框 -->
-                <div class="relative">
-                    <input type="text" v-model="searchQuery" @input="handleSearch" placeholder="搜索歌曲、歌手或专辑..."
-                        class="input input-bordered w-full pr-10" />
-                    <span class="absolute right-3 top-1/2 -translate-y-1/2">
-                        <i class="material-icons text-gray-400">search</i>
-                    </span>
-                </div>
-                <div class="flex flex-row gap-2 items-center">
-                    <div class="dropdown">
-                        <label tabindex="0" class="btn btn-ghost btn-circle flex items-center justify-center w-10 h-10">
-                            <span class="material-icons">{{ currentTheme === 'light' ? 'light_mode' : 'dark_mode'
-                                }}</span>
-                        </label>
-                        <ul tabindex="0"
-                            class="dropdown-content menu p-2 shadow-lg bg-base-100 rounded-box w-52 max-h-96 overflow-y-auto z-[9999]">
-                            <li class="menu-title">选择主题</li>
-                            <li v-for="theme in themes" :key="theme">
-                                <a @click="setTheme(theme)" :class="{ 'active': currentTheme === theme }">
-                                    {{ theme }}
-                                </a>
-                            </li>
-                        </ul>
-                    </div>
-                    <div class="divider divider-horizontal my-1"></div>
-                    <a href="/static/onlineSearch/index.html" target="_blank" data-tip="在线音乐搜索" title="在线音乐搜索"
-                        class="btn btn-ghost btn-circle flex items-center justify-center w-10 h-10 tooltip">
-                        <span class="material-icons">travel_explore</span>
-                    </a>
-                    <a href="./downloadtool.html" target="_blank" data-tip="歌曲下载工具" title="歌曲下载工具"
-                        class="btn btn-ghost btn-circle flex items-center justify-center w-10 h-10 tooltip">
-                        <span class="material-icons">download</span>
-                    </a>
-                    <a href="./setting.html" target="_blank" data-tip="设置" title="设置"
-                        class="btn btn-ghost btn-circle flex items-center justify-center w-10 h-10 tooltip">
-                        <span class="material-icons">settings</span>
-                    </a>
-                    <a href="/" target="_blank"
-                        class="btn btn-ghost btn-circle flex items-center justify-center w-10 h-10">
-                        <span class="material-icons">home</span>
-                    </a>
-                </div>
-            </div>
-        </div>
+        </header>
 
-        <div class="container mx-auto p-4 h-screen flex flex-col pt-16">
-            <!-- 主内容区域 -->
-            <div class="flex-1 flex gap-4 mb-20 relative">
-                <!-- 左侧歌单列表 -->
-                <div class="w-64 bg-base-100 rounded-box p-4 shadow-lg relative">
-                    <!-- 左侧悬浮按钮组 -->
-                    <div class="absolute -left-14 top-20 side-buttons">
-                        <div class="flex flex-col gap-2">
-                            <button v-for="(device, index) in devices" :key="device.id"
-                                class="btn btn-circle tooltip tooltip-right"
-                                :class="{ active: activeButton === device.id }" :data-tip="device.name"
-                                @click="setActiveButton(device.id)">
-                                <span v-if="device.id === 'web_device'" class="material-icons icon">computer</span>
-                                <span v-else v-html="device.icon" class="icon"></span>
-                            </button>
-                            <div class="divider divider-horizontal my-1"></div>
-                            <button class="btn btn-circle tooltip tooltip-right" data-tip="刷新列表"
-                                @click="handleRefreshClick">
-                                <span class="material-icons icon">refresh</span>
-                            </button>
-
-                        </div>
-                    </div>
-
-                    <div class="flex items-center justify-between mb-4">
-                        <h2 class="text-xl font-bold">我的歌单</h2>
-                    </div>
-                    <!-- 系统歌单 -->
-                    <ul class="menu gap-1 mb-4">
-                        <li v-for="playlist in systemPlaylists" :key="playlist.id">
-                            <a class="flex justify-between" :class="{ active: curSelectPlaylist === playlist.name }"
-                                @click="selectPlaylist(playlist.name)">
-                                {{ playlist.name }}
-                                <div class="badge badge-sm">{{ playlist.count }}</div>
-                            </a>
-                        </li>
-                    </ul>
-                    <!-- 自定义歌单 -->
-                    <div v-if="customPlaylists && customPlaylists.length > 0">
-                        <div class="divider">自定义歌单</div>
-                        <ul class="menu gap-1">
-                            <li v-for="playlist in customPlaylists" :key="playlist.name">
-                                <a class="flex justify-between" :class="{ active: curSelectPlaylist === playlist.name }"
-                                    @click="selectPlaylist(playlist.name)">
-                                    <span class="truncate flex-1" style="white-space:unset;">{{ playlist.name }}</span>
-                                    <div class="badge badge-sm">{{ playlist.count }}</div>
-                                </a>
-                            </li>
-                        </ul>
-                    </div>
+        <main class="layout">
+            <!-- 左侧：歌单与设备 -->
+            <aside class="sidebar panel">
+                <div class="panel-title">我的歌单</div>
+                <div class="playlist-list">
+                    <button v-for="playlist in systemPlaylists" :key="playlist.id" type="button"
+                        class="playlist-item" :class="{ active: curSelectPlaylist === playlist.name }"
+                        @click="selectPlaylist(playlist.name)">
+                        <span class="pl-name">📀 {{ playlist.name }}</span>
+                        <span class="count">{{ playlist.count }}</span>
+                    </button>
                 </div>
 
-                <!-- 右侧歌曲列表 -->
-                <div class="flex-1 bg-base-100 rounded-box p-4 shadow-lg overflow-hidden">
-                    <div class="flex justify-between items-center mb-4">
-                        <h2 class="text-xl font-bold">{{ curSelectPlaylist }}</h2>
-                    </div>
-                    <div class="h-[calc(100vh-240px)] overflow-y-auto">
-                        <table class="table w-full">
-                            <thead class="sticky top-0 bg-base-100 z-20">
-                                <tr>
-                                    <th class="w-12 bg-base-100">#</th>
-                                    <th class="min-w-[240px] bg-base-100">歌曲标题</th>
-                                    <th class="w-48 bg-base-100">歌手</th>
-                                    <th class="w-48 bg-base-100">专辑</th>
-                                    <th class="w-20 bg-base-100">操作</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr v-for="(song, index) in filteredSongs" :key="song.title"
-                                    class="hover transition-all duration-200" @dblclick="playSong(song)" :class="{
-                                        'bg-primary/5 hover:bg-primary/10': currentSong?.title === song.title,
-                                        'hover:bg-base-200': currentSong?.title !== song.title
-                                    }">
-                                    <td class="font-mono text-sm opacity-50">{{ index + 1 }}</td>
-                                    <td>
-                                        <div class="flex items-center gap-3">
-                                            <div
-                                                class="w-10 h-10 bg-base-200 rounded-lg flex items-center justify-center flex-shrink-0">
-                                                <img :src="song.cover" :alt="song.title" class="w-10 h-10 rounded-lg">
-                                            </div>
-                                            <div class="flex flex-col">
-                                                <span class="font-medium"
-                                                    :class="{'text-primary': currentSong?.title === song.title}">
-                                                    {{ song.title }}
-                                                </span>
-                                            </div>
-                                        </div>
-                                    </td>
-                                    <td class="text-sm opacity-70">
-                                        <template v-if="song.isLoading">
-                                            <div class="loading loading-spinner loading-xs"></div>
-                                        </template>
-                                        <template v-else>
-                                            {{ song.artist }}
-                                        </template>
-                                    </td>
-                                    <td class="text-sm opacity-70">
-                                        <template v-if="song.isLoading">
-                                            <div class="loading loading-spinner loading-xs"></div>
-                                        </template>
-                                        <template v-else>
-                                            {{ song.album }}
-                                        </template>
-                                    </td>
-                                    <td>
-                                        <div class="flex items-center gap-1">
-                                            <button @click="playSong(song)" class="btn btn-ghost btn-sm btn-circle"
-                                                :class="{'text-primary': currentSong?.title === song.title}">
-                                                <span class="material-icons icon-sm">{{ currentSong?.title ===
-                                                    song.title && isPlaying ? 'pause' : 'play_arrow' }}</span>
-                                            </button>
-                                            <div class="dropdown dropdown-end">
-                                                <button class="btn btn-ghost btn-sm btn-circle" tabindex="0">
-                                                    <span class="material-icons icon-sm opacity-50">more_vert</span>
-                                                </button>
-                                                <ul
-                                                    class="dropdown-content menu shadow-lg bg-base-100 rounded-box w-52 z-[9999]">
-                                                    <li>
-                                                        <button @click.stop="toggleFavorite(song)"
-                                                            class="flex items-center gap-2 w-full px-4 py-2 hover:bg-base-200">
-                                                            <span class="material-icons icon-sm"
-                                                                :class="{'text-error fill-current': favoriteList.includes(song.title)}">favorite</span>
-                                                            {{ favoriteList.includes(song.title) ? '取消收藏' : '收藏' }}
-                                                        </button>
-                                                    </li>
-                                                    <li>
-                                                        <button @click.stop="deleteMusic(song)"
-                                                            class="flex items-center gap-2 w-full px-4 py-2 hover:bg-base-200 text-error">
-                                                            <span class="material-icons icon-sm">delete</span>
-                                                            删除
-                                                        </button>
-                                                    </li>
-                                                </ul>
-                                            </div>
-                                        </div>
-                                    </td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-
-            <!-- 底部播放控制栏 -->
-            <div class="bg-base-100 rounded-box p-4 shadow-lg fixed bottom-0 left-0 right-0 z-50">
-                <div class="flex items-center justify-between max-w-7xl mx-auto">
-                    <!-- 歌曲信息 -->
-                    <div class="flex items-center gap-4">
-                        <div class="avatar cursor-pointer">
-                            <div class="w-12 rounded-lg">
-                                <img :src="currentSong?.cover || '/static/changpian.png'" :alt="currentSong?.title" />
-                            </div>
-                        </div>
-                        <div class="cursor-pointer hover:text-primary transition-colors">
-                            <div class="font-bold">{{ currentSong?.title }}</div>
-                            <div class="text-sm opacity-50">
-                                {{ currentSong?.artist }} - {{ currentSong?.album }}
-                            </div>
-                            <div class="text-sm opacity-50">
-                                {{ currentPlaylist }}
-                            </div>
-                        </div>
-                        <button class="btn btn-ghost btn-circle btn-sm"
-                            @click="currentSong && toggleFavorite(currentSong)"
-                            :class="{ 'text-error': currentSong && favoriteList.includes(currentSong.title) }">
-                            <span class="material-icons icon-sm">{{ currentSong &&
-                                favoriteList.includes(currentSong.title) ? 'favorite' : 'favorite_border' }}</span>
+                <div v-if="customPlaylists && customPlaylists.length > 0" class="custom-block">
+                    <div class="side-sep"></div>
+                    <div class="side-caption">自定义歌单</div>
+                    <div class="playlist-list">
+                        <button v-for="playlist in customPlaylists" :key="playlist.name" type="button"
+                            class="playlist-item" :class="{ active: curSelectPlaylist === playlist.name }"
+                            @click="selectPlaylist(playlist.name)">
+                            <span class="pl-name">🎵 {{ playlist.name }}</span>
+                            <span class="count">{{ playlist.count }}</span>
                         </button>
                     </div>
+                </div>
 
-                    <!-- 播放控制 -->
-                    <div class="flex flex-col items-center gap-2 flex-1 max-w-2xl px-4">
-                        <!-- 添加当前播放列表信息 -->
-                        <div class="flex gap-4 items-center">
-                            <button class="btn btn-circle btn-sm tooltip tooltip-bottom"
-                                :data-tip="playModes[currentPlayMode].cmd" @click="togglePlayMode">
-                                <span class="material-icons icon-sm">{{
-                                    currentPlayMode === 0 ? 'repeat' :
-                                    currentPlayMode === 1 ? 'repeat_one' :
-                                    currentPlayMode === 2 ? 'shuffle' :
-                                    currentPlayMode === 3 ? 'arrow_forward' :
-                                    'playlist_play'
-                                    }}</span>
-                            </button>
-                            <button class="btn btn-circle btn-sm" @click="playPrevious">
-                                <span class="material-icons icon-sm">skip_previous</span>
-                            </button>
-                            <button class="btn btn-circle btn-primary" @click="togglePlay">
-                                <span class="material-icons icon">{{ isPlaying ? 'pause' : 'play_arrow' }}</span>
-                            </button>
-                            <button class="btn btn-circle btn-sm" @click="playNext">
-                                <span class="material-icons icon-sm">skip_next</span>
-                            </button>
-                            <button class="btn btn-circle btn-sm tooltip tooltip-bottom" data-tip="停止播放"
-                                @click="stopPlay">
-                                <span class="material-icons icon-sm">stop</span>
-                            </button>
+                <div class="device-box">
+                    <div class="side-sep"></div>
+                    <div class="panel-title">播放设备</div>
+                    <div class="device-list">
+                        <button v-for="device in devices" :key="device.id" type="button"
+                            class="device-enable device-btn" :class="{ active: activeButton === device.id }"
+                            @click="setActiveButton(device.id)" :title="device.name">
+                            <span v-if="device.id === 'web_device'" class="device-icon">💻</span>
+                            <span v-else class="device-icon" v-html="device.icon"></span>
+                            <span class="device-name">{{ device.id === 'web_device' ? '网页播放器' : device.name }}</span>
+                        </button>
+                    </div>
+                    <button type="button" class="refresh-btn" @click="handleRefreshClick">↻ 刷新曲库</button>
+                </div>
+            </aside>
+
+            <!-- 中间：曲库 -->
+            <section class="library panel">
+                <div class="lib-head">
+                    <div>
+                        <div class="eyebrow">LIBRARY</div>
+                        <h2>{{ curSelectPlaylist }}</h2>
+                    </div>
+                    <div class="lib-count">找到 {{ filteredSongs.length }} 首</div>
+                </div>
+
+                <div class="song-list">
+                    <div v-for="(song, index) in filteredSongs" :key="song.title" class="song-card"
+                        :class="{ playing: currentSong?.title === song.title }" @dblclick="playSong(song)">
+                        <div class="song-index">{{ String(index + 1).padStart(2, '0') }}</div>
+                        <div class="song-cover">
+                            <img :src="song.cover || '/static/changpian.png'" :alt="song.title" loading="lazy">
                         </div>
-
-                        <!-- 进度条 -->
-                        <div class="w-full flex gap-2 items-center">
-                            <span class="text-sm">{{ formatTime(currentTime) }}</span>
-                            <input type="range" min="0" :max="duration" v-model="currentTime"
-                                class="range range-xs range-primary flex-1" @input="seekTo" />
-                            <span class="text-sm">{{ formatTime(duration) }}</span>
+                        <div class="song-meta">
+                            <div class="song-title">{{ song.title }}</div>
+                            <div class="song-sub">
+                                <span class="artist">{{ song.artist || '未知歌手' }}</span>
+                                <span class="dotsep" v-if="song.album">·</span>
+                                <span class="album">{{ song.album }}</span>
+                            </div>
+                        </div>
+                        <div class="song-duration">{{ song.duration }}</div>
+                        <div class="song-actions">
+                            <button type="button" class="play-btn" @click.stop="playSong(song)"
+                                :title="currentSong?.title === song.title && isPlaying ? '暂停' : '播放'">
+                                {{ currentSong?.title === song.title && isPlaying ? '❚❚' : '▶' }}
+                            </button>
+                            <button type="button" class="icon-btn" :class="{ fav: favoriteList.includes(song.title) }"
+                                @click.stop="toggleFavorite(song)"
+                                :title="favoriteList.includes(song.title) ? '取消收藏' : '收藏'">
+                                {{ favoriteList.includes(song.title) ? '♥' : '♡' }}
+                            </button>
+                            <button type="button" class="icon-btn danger" @click.stop="deleteMusic(song)" title="删除">
+                                🗑
+                            </button>
                         </div>
                     </div>
 
-                    <!-- 音量控制 -->
-                    <div class="flex items-center gap-2">
-                        <button class="btn btn-ghost btn-circle btn-sm">
-                            <span class="material-icons icon-sm">volume_up</span>
-                        </button>
-                        <input type="range" min="0" max="100" v-model="volume" class="range range-xs range-primary w-24"
-                            @input="setVolume" />
+                    <div v-if="filteredSongs.length === 0" class="empty">
+                        没有找到歌曲，换个关键词试试
                     </div>
                 </div>
-            </div>
-        </div>
+            </section>
+
+            <!-- 右侧：正在播放 -->
+            <aside class="stage panel" :class="{ playing: isPlaying }">
+                <div class="stage-top">
+                    <span class="live-badge">LIVE</span>
+                    <span class="stage-label">正在播放</span>
+                </div>
+
+                <div class="vinyl-wrap">
+                    <div class="vinyl">
+                        <img :src="currentSong?.cover || '/static/changpian.png'" :alt="currentSong?.title || '封面'">
+                    </div>
+                </div>
+
+                <h2 class="now-title">{{ currentSong?.title || '还没有播放歌曲' }}</h2>
+                <div class="now-artist">{{ currentSong?.artist || '从曲库选择一首歌开始' }}</div>
+                <div class="now-album" v-if="currentSong?.album">{{ currentSong.album }}</div>
+
+                <div class="progress-wrap">
+                    <input type="range" min="0" :max="duration || 0" v-model="currentTime" @input="seekTo"
+                        :style="{ '--vp': (duration > 0 ? Math.min(100, currentTime / duration * 100) : 0) + '%' }"
+                        aria-label="播放进度">
+                    <div class="time-row">
+                        <span>{{ formatTime(currentTime) }}</span>
+                        <span>{{ formatTime(duration) }}</span>
+                    </div>
+                </div>
+
+                <div class="controls">
+                    <button type="button" class="ctl sm" @click="togglePlayMode"
+                        :title="playModes[currentPlayMode]?.cmd || '播放模式'">
+                        {{ ['🔁', '🔂', '🔀', '➡️', '📃'][currentPlayMode] || '🔁' }}
+                    </button>
+                    <button type="button" class="ctl" @click="playPrevious" title="上一首">⏮</button>
+                    <button type="button" class="ctl primary" @click="togglePlay"
+                        :title="isPlaying ? '暂停' : '播放'">
+                        {{ isPlaying ? '❚❚' : '▶' }}
+                    </button>
+                    <button type="button" class="ctl" @click="playNext" title="下一首">⏭</button>
+                    <button type="button" class="ctl sm" @click="stopPlay" title="停止播放">⏹</button>
+                </div>
+
+                <div class="vol-row">
+                    <span>🔊</span>
+                    <input type="range" min="0" max="100" v-model="volume" @input="setVolume" aria-label="音量">
+                    <span class="vol-val">{{ volume }}%</span>
+                </div>
+
+                <div class="stage-foot">
+                    <span>当前列表</span>
+                    <span class="queue-tag">{{ currentPlaylist || curSelectPlaylist }}</span>
+                </div>
+            </aside>
+        </main>
     </div>
 
     <script>
-        const { createApp, ref, onMounted, watch, onUnmounted, nextTick, defineExpose, computed } = Vue;
+const { createApp, ref, onMounted, watch, onUnmounted, nextTick, defineExpose, computed } = Vue;
 
         const app = createApp({
             setup() {
@@ -1473,7 +1359,6 @@
                     currentTime,
                     duration,
                     volume,
-                    toggleTheme,
                     handleSearch,
                     setActiveButton,
                     refreshList,
