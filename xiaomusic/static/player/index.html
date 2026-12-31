@@ -229,7 +229,7 @@ const { createApp, ref, onMounted, watch, onUnmounted, nextTick, defineExpose, c
                 const isPlaying = ref(false);
                 const currentTime = ref(0);
                 const duration = ref(0);
-                const volume = ref(80);
+                const volume = ref(Math.min(100, Math.max(0, parseInt(localStorage.getItem('web_volume') || '80', 10))));
                 const curSelectPlaylist = ref('所有歌曲');
                 const systemPlaylists = ref([]);
                 const customPlaylists = ref([]);
@@ -501,7 +501,13 @@ const { createApp, ref, onMounted, watch, onUnmounted, nextTick, defineExpose, c
                         updateDeviceUI(deviceId);
 
                         // 获取设备音量
-                        if (deviceId !== 'web_device') {
+                        if (deviceId === 'web_device') {
+                            const savedVolume = Math.min(100, Math.max(0, parseInt(localStorage.getItem('web_volume') || '80', 10)));
+                            volume.value = savedVolume;
+                            if (audioPlayer.value) {
+                                audioPlayer.value.volume = savedVolume / 100;
+                            }
+                        } else {
                             const volumeData = await API.getVolume(deviceId);
                             if (volumeData && volumeData.ret === 'OK') {
                                 volume.value = volumeData.volume;
@@ -663,6 +669,7 @@ const { createApp, ref, onMounted, watch, onUnmounted, nextTick, defineExpose, c
 
                         // 添加到文档
                         document.body.appendChild(audio);
+                        audio.volume = volume.value / 100;
                         audioPlayer.value = audio;
 
                         // 监听错误事件
@@ -957,6 +964,7 @@ const { createApp, ref, onMounted, watch, onUnmounted, nextTick, defineExpose, c
 
                         if (window.did === 'web_device') {
                             // Web播放模式
+                            localStorage.setItem('web_volume', String(vol));
                             if (audioPlayer.value) {
                                 audioPlayer.value.volume = vol / 100;
                             }
