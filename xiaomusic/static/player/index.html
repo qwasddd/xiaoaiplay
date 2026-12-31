@@ -59,6 +59,19 @@
                             <span class="pl-name">{{ playlist.name }}</span>
                         </button>
                     </div>
+
+                    <div class="device-section">
+                        <div class="nav-label">播放设备</div>
+                        <div class="device-list">
+                            <button v-for="device in devices" :key="device.id" type="button"
+                                class="device-btn" :class="{ active: activeButton === device.id }"
+                                @click="setActiveButton(device.id)" :title="device.name">
+                                <span class="device-icon">{{ device.id === 'web_device' ? '💻' : '🔊' }}</span>
+                                <span class="device-name">{{ device.id === 'web_device' ? '网页播放器' : device.name }}</span>
+                                <span class="device-dot"></span>
+                            </button>
+                        </div>
+                    </div>
                 </div>
 
                 <div class="side-foot">
@@ -200,7 +213,10 @@
                                 </div>
                             </div>
 
-                            <div v-if="filteredSongs.length === 0" class="empty">
+                            <div v-if="loadingSongs && filteredSongs.length === 0" class="empty">
+                                歌单加载中…
+                            </div>
+                            <div v-else-if="filteredSongs.length === 0" class="empty">
                                 没有找到歌曲，换个关键词试试
                             </div>
                         </div>
@@ -280,6 +296,8 @@ const { createApp, ref, onMounted, watch, onUnmounted, nextTick, defineExpose, c
                 ]);
                 const playlists = ref([]);
                 const songs = ref([]);
+                const loadingSongs = ref(false);
+                let playlistLoadSeq = 0;
                 const currentSong = ref(null);
                 const isPlaying = ref(false);
                 const currentTime = ref(0);
@@ -371,23 +389,31 @@ const { createApp, ref, onMounted, watch, onUnmounted, nextTick, defineExpose, c
                     searchQuery.value = event.target.value;
                 }, 300);
 
-                // 优化歌单切换
+                // 优化歌单切换：立即清空旧列表、防止并发请求互相覆盖，并重新拉取歌单内容
                 const selectPlaylist = async (name, force = false) => {
+                    if (!force && name === curSelectPlaylist.value && songs.value.length > 0 && !loadingSongs.value) {
+                        return;
+                    }
+
+                    const seq = ++playlistLoadSeq;
+                    curSelectPlaylist.value = name;
+                    localStorage.setItem('curSelectPlaylist', name);
+                    searchQuery.value = '';
+                    songs.value = [];
+                    loadingSongs.value = true;
+
                     try {
-                        if (!force && name === curSelectPlaylist.value) return;
-
-                        curSelectPlaylist.value = name;
-                        localStorage.setItem('curSelectPlaylist', name);
-
-                        // 获取歌单中的歌曲
-                        let songNames = [];
                         const data = await API.getMusicList();
-                        songNames = data[name] || [];
+                        if (seq !== playlistLoadSeq) return; // 已切换到其他歌单，丢弃过期响应
 
-                        // 加载歌曲详细信息
-                        await loadSongs(songNames);
+                        const songNames = Array.isArray(data && data[name]) ? data[name] : [];
+                        await loadSongs(songNames, seq);
                     } catch (error) {
+                        if (seq !== playlistLoadSeq) return;
                         console.error('Error selecting playlist:', error);
+                        loadingSongs.value = false;
+                        songs.value = [];
+                        showMessage('歌单加载失败，请重试', 'alert-error');
                     }
                 };
 
@@ -399,8 +425,8 @@ const { createApp, ref, onMounted, watch, onUnmounted, nextTick, defineExpose, c
 
                 const goHome = async () => {
                     activeNav.value = 'home';
-                    if (curSelectPlaylist.value !== '所有歌曲') {
-                        await selectPlaylist('所有歌曲');
+                    if (curSelectPlaylist.value !== '所有歌曲' || songs.value.length === 0 || loadingSongs.value) {
+                        await selectPlaylist('所有歌曲', true);
                     }
                 };
 
@@ -420,12 +446,20 @@ const { createApp, ref, onMounted, watch, onUnmounted, nextTick, defineExpose, c
                     return playlist ? playlist.count : favoriteList.value.length;
                 });
 
-                // 优化播放状态更新
-                const updatePlayingStatus = throttle(async () => {
+                // 播放状态同步（可指定设备，用于切换设备后立即刷新）
+                const syncPlayingStatusFor = async (did) => {
                     try {
-                        if (window.did === 'web_device') return;
+                        if (!did || did === 'web_device') {
+                            // 网页播放器由本地 audio 状态驱动，切换回来后不要沿用音箱的播放状态
+                            if (window.did === 'web_device') {
+                                isPlaying.value = false;
+                                currentTime.value = 0;
+                            }
+                            return;
+                        }
 
-                        const data = await API.getPlayingStatus(window.did);
+                        const data = await API.getPlayingStatus(did);
+                        if (did !== window.did) return; // 已再次切换设备
 
                         if (data.ret === 'OK') {
                             isPlaying.value = data.is_playing;
@@ -438,6 +472,7 @@ const { createApp, ref, onMounted, watch, onUnmounted, nextTick, defineExpose, c
                                 try {
                                     // 获取音乐详细信息
                                     const musicInfo = await API.getMusicInfo(data.cur_music);
+                                    if (did !== window.did) return;
                                     if (musicInfo && musicInfo.ret === 'OK') {
                                         const tags = musicInfo.tags || {};
                                         currentSong.value = {
@@ -469,7 +504,10 @@ const { createApp, ref, onMounted, watch, onUnmounted, nextTick, defineExpose, c
                     } catch (error) {
                         console.error('Error updating playing status:', error);
                     }
-                }, 1000);
+                };
+
+                // 优化播放状态更新
+                const updatePlayingStatus = throttle(() => syncPlayingStatusFor(window.did), 1000);
 
                 // 方法
                 const setTheme = (theme) => {
@@ -585,6 +623,11 @@ const { createApp, ref, onMounted, watch, onUnmounted, nextTick, defineExpose, c
                         // 更新UI显示
                         updateDeviceUI(deviceId);
 
+                        // 切到音箱时暂停网页端音频，避免两边同时出声
+                        if (deviceId !== 'web_device' && audioPlayer.value && !audioPlayer.value.paused) {
+                            audioPlayer.value.pause();
+                        }
+
                         // 获取设备音量
                         if (deviceId === 'web_device') {
                             const savedVolume = Math.min(100, Math.max(0, parseInt(localStorage.getItem('web_volume') || '80', 10)));
@@ -599,8 +642,10 @@ const { createApp, ref, onMounted, watch, onUnmounted, nextTick, defineExpose, c
                             }
                         }
 
-                        // 切换设备后刷新播放状态
-                        await updatePlayingStatus();
+                        // 切换设备后立即刷新播放状态（不走节流）
+                        await syncPlayingStatusFor(deviceId);
+                        const dev = devices.value.find(d => d.id === deviceId);
+                        showMessage(`已切换到 ${deviceId === 'web_device' ? '网页播放器' : (dev?.name || deviceId)}`, 'alert-success');
                     } catch (error) {
                         console.error('Error setting device:', error);
                     }
@@ -615,7 +660,19 @@ const { createApp, ref, onMounted, watch, onUnmounted, nextTick, defineExpose, c
                     }
                 };
 
-                const loadSongs = async (songNames) => {
+                const makePlaceholderSong = (songName) => ({
+                    id: songName,
+                    title: songName,
+                    artist: '未知歌手',
+                    album: '未知专辑',
+                    duration: '0:00',
+                    cover: '/static/changpian.png',
+                    url: '',
+                    isLoading: true
+                });
+
+                const loadSongs = async (songNames, seq = ++playlistLoadSeq) => {
+                    let normalizedSongs = [];
                     try {
                         const normalizeSongItem = (song) => {
                             if (typeof song === 'string') {
@@ -628,27 +685,28 @@ const { createApp, ref, onMounted, watch, onUnmounted, nextTick, defineExpose, c
                             return { raw: song, name: String(song) };
                         };
 
-                        const normalizedSongs = songNames.map(normalizeSongItem);
+                        normalizedSongs = songNames.map(normalizeSongItem);
+                        if (seq !== playlistLoadSeq) return;
+
+                        // 先立即显示新歌单的歌曲，避免界面停留在旧歌单
+                        songs.value = normalizedSongs.map(song => makePlaceholderSong(song.name));
+                        if (normalizedSongs.length === 0) {
+                            loadingSongs.value = false;
+                            return;
+                        }
+                        loadingSongs.value = true;
 
                         // 使用 getMusicInfos 批量获取歌曲信息
                         const songsInfo = await API.getMusicInfos(normalizedSongs.map(song => song.name));
+                        if (seq !== playlistLoadSeq) return; // 已切换到其他歌单，丢弃过期响应
+                        const infoList = Array.isArray(songsInfo) ? songsInfo : [];
 
                         // 更新歌曲信息
                         songs.value = normalizedSongs.map(song => {
                             const songName = song.name;
-                            const info = songsInfo.find(s => s.name === songName);
+                            const info = infoList.find(s => s.name === songName);
                             if (!info) {
-                                console.error(`No info found for song ${songName}`);
-                                return {
-                                    id: songName,
-                                    title: songName,
-                                    artist: '未知歌手',
-                                    album: '未知专辑',
-                                    duration: '0:00',
-                                    cover: '/static/changpian.png',
-                                    url: '',
-                                    isLoading: false
-                                };
+                                return makePlaceholderSong(songName);
                             }
 
                             const songData = {
@@ -681,9 +739,17 @@ const { createApp, ref, onMounted, watch, onUnmounted, nextTick, defineExpose, c
 
                             return songData;
                         });
+                        // 未匹配到信息的歌曲也标记加载结束
+                        songs.value = songs.value.map(song => ({ ...song, isLoading: false }));
                     } catch (error) {
+                        if (seq !== playlistLoadSeq) return;
                         console.error('Error loading songs:', error);
-                        songs.value = [];
+                        // 保留已显示的歌单占位列表，避免切歌单后列表直接消失
+                        if (songs.value.length === 0 && normalizedSongs.length > 0) {
+                            songs.value = normalizedSongs.map(song => ({ ...makePlaceholderSong(song.name), isLoading: false }));
+                        }
+                    } finally {
+                        if (seq === playlistLoadSeq) loadingSongs.value = false;
                     }
                 };
 
@@ -1453,6 +1519,7 @@ const { createApp, ref, onMounted, watch, onUnmounted, nextTick, defineExpose, c
                     devices,
                     playlists,
                     songs,
+                    loadingSongs,
                     currentSong,
                     isPlaying,
                     currentTime,

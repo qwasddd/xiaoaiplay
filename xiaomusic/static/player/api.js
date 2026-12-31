@@ -2,7 +2,7 @@
 const API = {
     // 获取音乐列表
     async getMusicList() {
-        const response = await fetch('/musiclist');
+        const response = await fetch('/musiclist?t=' + Date.now(), { cache: 'no-store' });
         return response.json();
     },
 
