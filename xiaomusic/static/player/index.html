@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <meta name="theme-color" content="#05060b">
+    <meta name="theme-color" content="#0b0b0d">
     <title>小爱点歌台</title>
     <link rel="icon" href="./favicon.ico">
     <script src="./jquery-3.7.1.min.js"></script>
@@ -14,189 +14,244 @@
 
 <body>
     <div id="app" v-cloak>
-        <div class="amb" aria-hidden="true"><i class="a"></i><i class="b"></i></div>
-
         <div class="toast-wrap">
             <div v-if="showToast" class="toast" :class="toastType">{{ toastMessage }}</div>
         </div>
 
-        <header class="topbar">
-            <div class="brand">
-                <div class="logo">♫</div>
-                <div>
-                    <h1>小爱点歌台</h1>
-                    <div class="brand-sub">
-                        <span class="dot"></span>
-                        <span>{{ curSelectPlaylist }} · {{ filteredSongs.length }} 首</span>
-                        <span v-if="version" class="ver-tag">v{{ version }}</span>
+        <div class="app">
+            <!-- 左侧导航 -->
+            <aside class="sidebar">
+                <div class="brand">
+                    <div class="logo">♪</div>
+                    <div class="brand-text">
+                        <h1>小爱点歌台</h1>
+                        <div class="brand-sub">XiaoAi Music</div>
                     </div>
                 </div>
-            </div>
 
-            <label class="searchbar">
-                <span class="ico">🔍</span>
-                <input type="text" v-model="searchQuery" @input="handleSearch"
-                    placeholder="搜索歌曲、歌手或专辑…" aria-label="搜索歌曲">
-                <button v-if="searchQuery" class="search-clear" type="button" @click="searchQuery = ''; handleSearch()"
-                    title="清空搜索">✕</button>
-            </label>
+                <div class="pl-scroll">
+                    <div class="nav-label">音乐库</div>
+                    <nav class="nav">
+                        <button type="button" class="nav-item" :class="{ active: activeNav === 'home' }" @click="goHome">
+                            <span class="nav-icon">⌂</span>
+                            <span>首页</span>
+                        </button>
+                        <button v-for="playlist in systemPlaylists" :key="playlist.id" type="button"
+                            class="nav-item" :class="{ active: activeNav === 'library' && curSelectPlaylist === playlist.name }"
+                            @click="openPlaylist(playlist.name)">
+                            <span class="nav-icon">{{
+                                playlist.name === '所有歌曲' ? '☰' :
+                                playlist.name === '最近新增' ? '◷' :
+                                playlist.name === '收藏' ? '♡' :
+                                playlist.name === '下载' ? '↓' : '◉'
+                            }}</span>
+                            <span class="nav-text">{{ playlist.name === '所有歌曲' ? '全部歌曲' : playlist.name }}</span>
+                            <span class="nav-count">{{ playlist.count }}</span>
+                        </button>
+                    </nav>
 
-            <div class="top-actions">
-                <a href="/static/onlineSearch/index.html" target="_blank" class="pill-btn" title="在线音乐搜索">
-                    <span>🌐</span><span class="lbl">在线搜索</span>
-                </a>
-                <a href="./downloadtool.html" target="_blank" class="pill-btn" title="歌曲下载工具">
-                    <span>⬇</span><span class="lbl">下载</span>
-                </a>
-                <a href="./setting.html" target="_blank" class="pill-btn icon-only" title="设置">
-                    <span>⚙</span>
-                </a>
-            </div>
-        </header>
-
-        <main class="layout">
-            <!-- 左侧：歌单与设备 -->
-            <aside class="sidebar panel">
-                <div class="panel-title">我的歌单</div>
-                <div class="playlist-list">
-                    <button v-for="playlist in systemPlaylists" :key="playlist.id" type="button"
-                        class="playlist-item" :class="{ active: curSelectPlaylist === playlist.name }"
-                        @click="selectPlaylist(playlist.name)">
-                        <span class="pl-name">📀 {{ playlist.name }}</span>
-                        <span class="count">{{ playlist.count }}</span>
-                    </button>
-                </div>
-
-                <div v-if="customPlaylists && customPlaylists.length > 0" class="custom-block">
-                    <div class="side-sep"></div>
-                    <div class="side-caption">自定义歌单</div>
-                    <div class="playlist-list">
-                        <button v-for="playlist in customPlaylists" :key="playlist.name" type="button"
-                            class="playlist-item" :class="{ active: curSelectPlaylist === playlist.name }"
-                            @click="selectPlaylist(playlist.name)">
-                            <span class="pl-name">🎵 {{ playlist.name }}</span>
-                            <span class="count">{{ playlist.count }}</span>
+                    <div v-if="customPlaylists && customPlaylists.length > 0" class="my-playlists">
+                        <div class="nav-label">我的歌单</div>
+                        <button v-for="(playlist, idx) in customPlaylists" :key="playlist.name" type="button"
+                            class="pl-item" :class="{ active: activeNav === 'library' && curSelectPlaylist === playlist.name }"
+                            @click="openPlaylist(playlist.name)">
+                            <span class="pl-thumb" :class="'c' + (idx % 5)">♪</span>
+                            <span class="pl-name">{{ playlist.name }}</span>
                         </button>
                     </div>
                 </div>
 
-                <div class="device-box">
-                    <div class="side-sep"></div>
-                    <div class="panel-title">播放设备</div>
-                    <div class="device-list">
-                        <button v-for="device in devices" :key="device.id" type="button"
-                            class="device-enable device-btn" :class="{ active: activeButton === device.id }"
-                            @click="setActiveButton(device.id)" :title="device.name">
-                            <span v-if="device.id === 'web_device'" class="device-icon">💻</span>
-                            <span v-else class="device-icon" v-html="device.icon"></span>
-                            <span class="device-name">{{ device.id === 'web_device' ? '网页播放器' : device.name }}</span>
-                        </button>
-                    </div>
-                    <button type="button" class="refresh-btn" @click="handleRefreshClick">↻ 刷新曲库</button>
+                <div class="side-foot">
+                    <span class="dot"></span>
+                    <span>已收录 {{ totalSongCount }} 首歌曲</span>
                 </div>
             </aside>
 
-            <!-- 中间：曲库 -->
-            <section class="library panel">
-                <div class="lib-head">
-                    <div>
-                        <div class="eyebrow">LIBRARY</div>
-                        <h2>{{ curSelectPlaylist }}</h2>
+            <!-- 右侧主区域 -->
+            <div class="main-col">
+                <header class="topbar">
+                    <label class="search">
+                        <span class="search-ico">⌕</span>
+                        <input type="text" v-model="searchQuery" @input="handleSearch" placeholder="搜索歌曲、专辑、艺术家" aria-label="搜索歌曲">
+                        <kbd>Ctrl K</kbd>
+                    </label>
+                    <div class="top-actions">
+                        <a href="/static/onlineSearch/index.html" target="_blank" class="pill-btn" title="在线音乐搜索">
+                            <span>🌐</span><span class="lbl">在线搜索</span>
+                        </a>
+                        <a href="./downloadtool.html" target="_blank" class="pill-btn" title="歌曲下载工具">
+                            <span>⬇</span><span class="lbl">下载</span>
+                        </a>
+                        <a href="./setting.html" target="_blank" class="pill-btn icon-only" title="设置">
+                            <span>⚙</span>
+                        </a>
                     </div>
-                    <div class="lib-count">找到 {{ filteredSongs.length }} 首</div>
-                </div>
+                </header>
 
-                <div class="song-list">
-                    <div v-for="(song, index) in filteredSongs" :key="song.title" class="song-card"
-                        :class="{ playing: currentSong?.title === song.title }" @dblclick="playSong(song)">
-                        <div class="song-index">{{ String(index + 1).padStart(2, '0') }}</div>
-                        <div class="song-cover">
-                            <img :src="song.cover || '/static/changpian.png'" :alt="song.title" loading="lazy">
+                <main class="content">
+                    <!-- 首页 Dashboard -->
+                    <template v-if="activeNav === 'home'">
+                        <section class="hero-grid">
+                            <div class="hero-card rec" @click="songs[0] && playSong(songs[0])">
+                                <div class="rec-info">
+                                    <div class="card-kicker">为你推荐 <span>30 首</span></div>
+                                    <div class="rec-list">
+                                        <div v-for="(song, idx) in songs.slice(0, 3)" :key="song.title" class="rec-line">
+                                            <em>{{ idx + 1 }}</em>
+                                            <span class="rec-name">{{ song.title }}</span>
+                                            <span class="rec-artist">{{ song.artist }}</span>
+                                        </div>
+                                        <div v-if="songs.length === 0" class="rec-line muted">曲库加载中…</div>
+                                    </div>
+                                    <button type="button" class="outline-btn" @click.stop="songs[0] && playSong(songs[0])">立即播放</button>
+                                </div>
+                                <div class="card-stack" aria-hidden="true">
+                                    <img :src="(songs[1]?.cover) || '/static/changpian.png'" alt="">
+                                    <img :src="(songs[2]?.cover) || '/static/changpian.png'" alt="">
+                                    <img :src="(songs[0]?.cover) || '/static/changpian.png'" alt="">
+                                </div>
+                                <span class="fab-play">▶</span>
+                            </div>
+
+                            <div class="hero-card roam" @click="playRandom">
+                                <div class="card-kicker">随机播放</div>
+                                <div class="hero-title">漫游播放</div>
+                                <div class="hero-sub">随机播放整库 · {{ totalSongCount }} 首</div>
+                                <div class="roam-art" aria-hidden="true">
+                                    <img :src="(songs[0]?.cover) || '/static/changpian.png'" alt="">
+                                    <img :src="(songs[1]?.cover) || '/static/changpian.png'" alt="">
+                                </div>
+                                <span class="fab-play">▶</span>
+                            </div>
+
+                            <div class="hero-card stats" @click="openPlaylist('所有歌曲')">
+                                <div class="stats-num">{{ totalSongCount }} <small>首</small></div>
+                                <div class="hero-title">全部歌曲</div>
+                                <div class="hero-sub">本地曲库 · 持续更新</div>
+                                <span class="fab-play">›</span>
+                            </div>
+                        </section>
+
+                        <section class="mini-grid">
+                            <div class="mini-card brown" @click="currentSong && playSong(currentSong)">
+                                <img class="mini-cover" :src="currentSong?.cover || '/static/changpian.png'" alt="">
+                                <div class="mini-meta">
+                                    <div class="card-kicker">继续聆听</div>
+                                    <div class="mini-title">{{ currentSong?.title || '暂无播放' }}</div>
+                                    <div class="mini-sub">{{ currentSong?.artist || '选择一首歌开始' }}</div>
+                                </div>
+                                <span class="mini-fab">▶</span>
+                            </div>
+
+                            <div class="mini-card green" @click="customPlaylists[0] ? openPlaylist(customPlaylists[0].name) : null">
+                                <div class="card-kicker">我的歌单</div>
+                                <div class="mini-title">{{ customPlaylists.length > 0 ? customPlaylists.length + ' 个歌单' : '还没有歌单' }}</div>
+                                <div class="mini-sub">把喜欢的歌收进来</div>
+                                <span class="mini-fab">›</span>
+                            </div>
+
+                            <div class="mini-card purple" @click="openPlaylist('收藏')">
+                                <div class="card-kicker">我的收藏</div>
+                                <div class="mini-title">{{ favoriteCount }} 首歌曲</div>
+                                <div class="mini-sub">收藏的歌曲都在这里</div>
+                                <span class="mini-fab">♡</span>
+                            </div>
+                        </section>
+                    </template>
+
+                    <!-- 歌曲列表 -->
+                    <section class="list-section">
+                        <div class="list-head">
+                            <h2>{{ activeNav === 'home' ? '全部歌曲' : curSelectPlaylist }}</h2>
+                            <span class="list-count">共 {{ filteredSongs.length }} 首</span>
+                            <button v-if="activeNav === 'home'" type="button" class="more-btn" @click="openPlaylist('所有歌曲')">全部 ›</button>
                         </div>
-                        <div class="song-meta">
-                            <div class="song-title">{{ song.title }}</div>
-                            <div class="song-sub">
-                                <span class="artist">{{ song.artist || '未知歌手' }}</span>
-                                <span class="dotsep" v-if="song.album">·</span>
-                                <span class="album">{{ song.album }}</span>
+
+                        <div class="table-head">
+                            <span></span>
+                            <span>标题</span>
+                            <span>专辑</span>
+                            <span>时长</span>
+                            <span></span>
+                        </div>
+                        <div class="song-list">
+                            <div v-for="(song, index) in filteredSongs" :key="song.title" class="song-row"
+                                :class="{ playing: currentSong?.title === song.title }" @dblclick="playSong(song)">
+                                <div class="row-index">{{ String(index + 1).padStart(2, '0') }}</div>
+                                <div class="row-main">
+                                    <img class="row-cover" :src="song.cover || '/static/changpian.png'" :alt="song.title" loading="lazy">
+                                    <div class="row-meta">
+                                        <div class="row-title">{{ song.title }}</div>
+                                        <div class="row-artist">{{ song.artist || '未知歌手' }}</div>
+                                    </div>
+                                </div>
+                                <div class="row-album">{{ song.album || '未知专辑' }}</div>
+                                <div class="row-duration">{{ song.duration }}</div>
+                                <div class="row-actions">
+                                    <button type="button" class="act-btn play" @click.stop="playSong(song)"
+                                        :title="currentSong?.title === song.title && isPlaying ? '暂停' : '播放'">
+                                        {{ currentSong?.title === song.title && isPlaying ? '❚❚' : '▶' }}
+                                    </button>
+                                    <button type="button" class="act-btn" :class="{ fav: favoriteList.includes(song.title) }"
+                                        @click.stop="toggleFavorite(song)" title="收藏">
+                                        {{ favoriteList.includes(song.title) ? '♥' : '♡' }}
+                                    </button>
+                                    <button type="button" class="act-btn danger" @click.stop="deleteMusic(song)" title="删除">🗑</button>
+                                </div>
+                            </div>
+
+                            <div v-if="filteredSongs.length === 0" class="empty">
+                                没有找到歌曲，换个关键词试试
                             </div>
                         </div>
-                        <div class="song-duration">{{ song.duration }}</div>
-                        <div class="song-actions">
-                            <button type="button" class="play-btn" @click.stop="playSong(song)"
-                                :title="currentSong?.title === song.title && isPlaying ? '暂停' : '播放'">
-                                {{ currentSong?.title === song.title && isPlaying ? '❚❚' : '▶' }}
+                    </section>
+                </main>
+
+                <!-- 底部播放栏 -->
+                <footer class="playerbar">
+                    <div class="pb-song">
+                        <img class="pb-cover" :src="currentSong?.cover || '/static/changpian.png'" alt="">
+                        <div class="pb-meta">
+                            <div class="pb-title">{{ currentSong?.title || '还没有播放歌曲' }}</div>
+                            <div class="pb-artist">{{ currentSong?.artist || '从曲库选择一首歌开始' }}</div>
+                        </div>
+                        <button type="button" class="pb-icon favorite" :class="{ on: currentSong && favoriteList.includes(currentSong.title) }"
+                            @click="currentSong && toggleFavorite(currentSong)" title="收藏">
+                            {{ currentSong && favoriteList.includes(currentSong.title) ? '♥' : '♡' }}
+                        </button>
+                    </div>
+
+                    <div class="pb-center">
+                        <div class="pb-controls">
+                            <button type="button" class="pb-icon" @click="togglePlayMode"
+                                :title="playModes[currentPlayMode]?.cmd || '播放模式'">
+                                {{ ['🔁', '🔂', '🔀', '➡️', '📃'][currentPlayMode] || '🔁' }}
                             </button>
-                            <button type="button" class="icon-btn" :class="{ fav: favoriteList.includes(song.title) }"
-                                @click.stop="toggleFavorite(song)"
-                                :title="favoriteList.includes(song.title) ? '取消收藏' : '收藏'">
-                                {{ favoriteList.includes(song.title) ? '♥' : '♡' }}
+                            <button type="button" class="pb-icon" @click="playPrevious" title="上一首">⏮</button>
+                            <button type="button" class="pb-play" @click="togglePlay" :title="isPlaying ? '暂停' : '播放'">
+                                {{ isPlaying ? '❚❚' : '▶' }}
                             </button>
-                            <button type="button" class="icon-btn danger" @click.stop="deleteMusic(song)" title="删除">
-                                🗑
-                            </button>
+                            <button type="button" class="pb-icon" @click="playNext" title="下一首">⏭</button>
+                            <button type="button" class="pb-icon" @click="stopPlay" title="停止播放">⏹</button>
+                        </div>
+                        <div class="pb-progress">
+                            <span class="pb-time">{{ formatTime(currentTime) }}</span>
+                            <input type="range" min="0" :max="duration || 0" v-model="currentTime" @input="seekTo"
+                                :style="{ '--vp': (duration > 0 ? Math.min(100, currentTime / duration * 100) : 0) + '%' }"
+                                aria-label="播放进度">
+                            <span class="pb-time">{{ formatTime(duration) }}</span>
                         </div>
                     </div>
 
-                    <div v-if="filteredSongs.length === 0" class="empty">
-                        没有找到歌曲，换个关键词试试
+                    <div class="pb-right">
+                        <span class="pb-quality">WEB</span>
+                        <span class="pb-vol-ico">🔊</span>
+                        <input type="range" min="0" max="100" v-model="volume" @input="setVolume" aria-label="音量">
+                        <span class="pb-vol-val">{{ volume }}</span>
                     </div>
-                </div>
-            </section>
-
-            <!-- 右侧：正在播放 -->
-            <aside class="stage panel" :class="{ playing: isPlaying }">
-                <div class="stage-top">
-                    <span class="live-badge">LIVE</span>
-                    <span class="stage-label">正在播放</span>
-                </div>
-
-                <div class="vinyl-wrap">
-                    <div class="vinyl">
-                        <img :src="currentSong?.cover || '/static/changpian.png'" :alt="currentSong?.title || '封面'">
-                    </div>
-                </div>
-
-                <h2 class="now-title">{{ currentSong?.title || '还没有播放歌曲' }}</h2>
-                <div class="now-artist">{{ currentSong?.artist || '从曲库选择一首歌开始' }}</div>
-                <div class="now-album" v-if="currentSong?.album">{{ currentSong.album }}</div>
-
-                <div class="progress-wrap">
-                    <input type="range" min="0" :max="duration || 0" v-model="currentTime" @input="seekTo"
-                        :style="{ '--vp': (duration > 0 ? Math.min(100, currentTime / duration * 100) : 0) + '%' }"
-                        aria-label="播放进度">
-                    <div class="time-row">
-                        <span>{{ formatTime(currentTime) }}</span>
-                        <span>{{ formatTime(duration) }}</span>
-                    </div>
-                </div>
-
-                <div class="controls">
-                    <button type="button" class="ctl sm" @click="togglePlayMode"
-                        :title="playModes[currentPlayMode]?.cmd || '播放模式'">
-                        {{ ['🔁', '🔂', '🔀', '➡️', '📃'][currentPlayMode] || '🔁' }}
-                    </button>
-                    <button type="button" class="ctl" @click="playPrevious" title="上一首">⏮</button>
-                    <button type="button" class="ctl primary" @click="togglePlay"
-                        :title="isPlaying ? '暂停' : '播放'">
-                        {{ isPlaying ? '❚❚' : '▶' }}
-                    </button>
-                    <button type="button" class="ctl" @click="playNext" title="下一首">⏭</button>
-                    <button type="button" class="ctl sm" @click="stopPlay" title="停止播放">⏹</button>
-                </div>
-
-                <div class="vol-row">
-                    <span>🔊</span>
-                    <input type="range" min="0" max="100" v-model="volume" @input="setVolume" aria-label="音量">
-                    <span class="vol-val">{{ volume }}%</span>
-                </div>
-
-                <div class="stage-foot">
-                    <span>当前歌单</span>
-                    <span class="queue-tag">{{ curSelectPlaylist }}</span>
-                </div>
-            </aside>
-        </main>
+                </footer>
+            </div>
+        </div>
     </div>
 
     <script>
@@ -231,6 +286,7 @@ const { createApp, ref, onMounted, watch, onUnmounted, nextTick, defineExpose, c
                 const duration = ref(0);
                 const volume = ref(Math.min(100, Math.max(0, parseInt(localStorage.getItem('web_volume') || '80', 10))));
                 const curSelectPlaylist = ref('所有歌曲');
+                const activeNav = ref('home');
                 const systemPlaylists = ref([]);
                 const customPlaylists = ref([]);
                 const newPlaylistName = ref('');
@@ -316,9 +372,9 @@ const { createApp, ref, onMounted, watch, onUnmounted, nextTick, defineExpose, c
                 }, 300);
 
                 // 优化歌单切换
-                const selectPlaylist = async (name) => {
+                const selectPlaylist = async (name, force = false) => {
                     try {
-                        if (name === curSelectPlaylist.value) return;
+                        if (!force && name === curSelectPlaylist.value) return;
 
                         curSelectPlaylist.value = name;
                         localStorage.setItem('curSelectPlaylist', name);
@@ -334,6 +390,35 @@ const { createApp, ref, onMounted, watch, onUnmounted, nextTick, defineExpose, c
                         console.error('Error selecting playlist:', error);
                     }
                 };
+
+                // 首页 / 歌单页切换
+                const openPlaylist = async (name) => {
+                    activeNav.value = 'library';
+                    await selectPlaylist(name);
+                };
+
+                const goHome = async () => {
+                    activeNav.value = 'home';
+                    if (curSelectPlaylist.value !== '所有歌曲') {
+                        await selectPlaylist('所有歌曲');
+                    }
+                };
+
+                const playRandom = () => {
+                    if (songs.value.length === 0) return;
+                    const randomSong = songs.value[Math.floor(Math.random() * songs.value.length)];
+                    playSong(randomSong);
+                };
+
+                const totalSongCount = computed(() => {
+                    const playlist = systemPlaylists.value.find(item => item.name === '所有歌曲');
+                    return playlist ? playlist.count : songs.value.length;
+                });
+
+                const favoriteCount = computed(() => {
+                    const playlist = systemPlaylists.value.find(item => item.name === '收藏');
+                    return playlist ? playlist.count : favoriteList.value.length;
+                });
 
                 // 优化播放状态更新
                 const updatePlayingStatus = throttle(async () => {
@@ -524,6 +609,7 @@ const { createApp, ref, onMounted, watch, onUnmounted, nextTick, defineExpose, c
                 const refreshList = async () => {
                     try {
                         await fetchData();
+                        await selectPlaylist(curSelectPlaylist.value, true);
                     } catch (error) {
                         console.error('Error refreshing list:', error);
                     }
@@ -579,11 +665,17 @@ const { createApp, ref, onMounted, watch, onUnmounted, nextTick, defineExpose, c
                                 isLoading: false
                             };
 
-                            // 如果这是当前播放的歌曲，更新currentSong
-                            if (currentSong.value && songName === currentSong.value.title) {
+                            // 如果这是当前歌曲，同步完整歌曲信息（标题/歌手/专辑/封面）
+                            if (currentSong.value && (songName === currentSong.value.id || songName === currentSong.value.title)) {
                                 currentSong.value = {
                                     ...currentSong.value,
-                                    cover: songData.cover
+                                    id: songName,
+                                    title: songData.title,
+                                    artist: songData.artist,
+                                    album: songData.album,
+                                    duration: songData.duration,
+                                    cover: songData.cover,
+                                    url: songData.url
                                 };
                             }
 
@@ -1290,9 +1382,8 @@ const { createApp, ref, onMounted, watch, onUnmounted, nextTick, defineExpose, c
                             setTheme(prefersDark ? 'dark' : 'light');
                         }
 
-                        // 恢复上次选择的歌单
-                        const savedPlaylist = localStorage.getItem('cur_playlist') || '所有歌曲';
-                        await selectPlaylist(savedPlaylist);
+                        // 首页默认展示全部歌曲，歌单在点击后切换
+                        await selectPlaylist('所有歌曲', true);
 
                         // 开始更新播放状态
                         startPlayingStatusUpdate();
@@ -1382,6 +1473,12 @@ const { createApp, ref, onMounted, watch, onUnmounted, nextTick, defineExpose, c
                     togglePlayMode,
                     playSong,
                     curSelectPlaylist,
+                    activeNav,
+                    openPlaylist,
+                    goHome,
+                    playRandom,
+                    totalSongCount,
+                    favoriteCount,
                     currentPlaylist,
                     systemPlaylists,
                     customPlaylists,
